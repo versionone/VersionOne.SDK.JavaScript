@@ -44,9 +44,15 @@
  *
  * Proved against api/ValidValues on the API-testing instance
  * (test/integration/validValuesQuery.test.ts compares the two, relation by
- * relation). Where they can differ: when the asset has no value for a
- * `$Name` the endpoint answers no assets and no error; this service says
- * what is missing instead.
+ * relation). Where they differ:
+ *   - When the asset has no value for a `$Name` the endpoint answers no
+ *     assets and no error; this service says what is missing instead.
+ *   - A rule can say "and not this asset" (`Type.ID,!=,$`) on a relation
+ *     whose other end is another branch of the type tree: the defects
+ *     that may affect a story, with the story for `$`. The server refuses
+ *     to compare a defect's ID with a story's OID, and the endpoint then
+ *     answers no assets at all. The term can exclude nothing, so this
+ *     service leaves it out and answers by the rule's other terms.
  */
 import { ApiError, UsageError } from "../core/errors";
 import type { Transport } from "../core/transport";
@@ -150,6 +156,13 @@ function ruleOf(transport: Transport, schema: Schema, types: readonly AssetTypeT
   return rule;
 }
 
+const OID = /^[A-Za-z]\w*:\d+$/;
+
+/** Can an asset of type `other` be a row of a read of `type`? Only when one is the other or descends from it. */
+async function couldBe(schema: Schema, type: AssetTypeToken, other: AssetTypeToken): Promise<boolean> {
+  return (await lineage(schema, other)).includes(type) || (await lineage(schema, type)).includes(other);
+}
+
 /** A value read from the asset, as the strings a `with` variable takes; [] when the asset has none. */
 function strings(value: unknown): string[] {
   if (value === null || value === undefined || value === "") return [];
@@ -208,6 +221,14 @@ export async function queryFor(transport: Transport, schema: Schema, input: Vali
       }
       return found;
     });
+    // "Not this asset" on a relation to another branch of the type tree (the defects that may affect a story) can never
+    // exclude anything, and the server refuses an ID compared with an OID of a type the row cannot be: such a value is left out.
+    if (term.path === "ID" && term.op === "!=") {
+      const kept: string[] = [];
+      for (const value of values) if (!OID.test(value) || (await couldBe(schema, related, value.split(":")[0]!))) kept.push(value);
+      if (!kept.length) continue;
+      values.splice(0, values.length, ...kept);
+    }
     const name = `$valid${i}`;
     filter.push(`${term.path}${term.op}${name}`);
     variables[name] = values.length === 1 ? values[0]! : values;

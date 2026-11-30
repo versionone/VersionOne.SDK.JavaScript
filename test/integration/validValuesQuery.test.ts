@@ -108,6 +108,22 @@ describeInstance("validValues.query answers what the valid-values endpoint answe
     expect((await read({ ...q, select: ["Name"], page: { size: 1, start: 0 } })).rows.length).toBe(1);
   }, 60_000);
 
+  it("a story's AffectedByDefects: the rule's 'not this asset' cannot apply to a defect and is left out, so the query runs where the server refuses it", async () => {
+    if (!found["Story"]) return;
+    const q = await client.validValues.query({ asset: found["Story"], attribute: "AffectedByDefects" });
+    expect(q).toEqual({ from: "Defect", filter: ["Scope.Workitems=$valid0"], with: { $valid0: found["Story"] } });
+    const page = await read({ ...q, select: ["Name"], sort: ["+ID"], page: { size: 5, start: 0 } });
+    await pause();
+    // The control: with the term left in, the server refuses the read.
+    await expect(read({ ...q, filter: [...q.filter, "ID!=$self"], with: { ...q.with, $self: found["Story"] }, select: ["Name"], page: { size: 1, start: 0 } })).rejects.toMatchObject({ message: expect.stringContaining("Wrong OID AssetType") });
+    await pause();
+    // And the defects answered are the ones in the story's project.
+    const same = await read({ from: "Defect", filter: ["Scope=$scope"], with: { $scope: scope }, select: ["Name"], sort: ["+ID"], page: { size: 5, start: 0 } });
+    expect(page.rows.map((r) => r._oid)).toEqual(same.rows.map((r) => r._oid));
+    // The other end, where the asset could be a row, keeps the term.
+    if (found["Defect"]) expect((await client.validValues.query({ asset: found["Defect"], attribute: "AffectedPrimaryWorkitems" })).filter).toEqual(["Scope.Workitems=$valid0", "ID!=$valid1"]);
+  }, 60_000);
+
   it("refuses a list type and points at client.lists", async () => {
     await expect(client.validValues.query({ type: "Story", scope, attribute: "Status" })).rejects.toMatchObject({ kind: "usage", message: expect.stringContaining("client.lists.values") });
   });
