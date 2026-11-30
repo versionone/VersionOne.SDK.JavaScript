@@ -15,6 +15,7 @@ const DEFINITIONS = [
   { _oid: "ManyToManyRelationDefinition:-1", Name: "Owners", "Asset.Name": "Workitem", ValidValuesFilter: "Member.Scopes,=,$Scope|Member.AssetState,!=,Closed", NewValidValuesFilter: null },
   { _oid: "OneToManyRelationDefinition:-2", Name: "Customer", "Asset.Name": "Story", ValidValuesFilter: "Member.Scopes.Workitems,=,$|Member.AssetState,!=,Closed", NewValidValuesFilter: "Member.Scopes,=,$Scope|Member.AssetState,!=,Closed" },
   { _oid: "HierarchyRelationDefinition:-3", Name: "Parent", "Asset.Name": "Workitem", ValidValuesFilter: null, NewValidValuesFilter: null },
+  { _oid: "ManyToManyRelationDefinition:-5", Name: "AffectedPrimaryWorkitems", "Asset.Name": "Defect", "RelatedAssetType.Name": "PrimaryWorkitem", ReverseName: "AffectedByDefects", ValidValuesFilter: "PrimaryWorkitem.Scope.Workitems,=,$|PrimaryWorkitem.ID,!=,$", NewValidValuesFilter: "PrimaryWorkitem.Scope,=,$Scope", ReverseValidValuesFilter: "Defect.Scope.Workitems,=,$|Defect.ID,!=,$", ReverseNewValidValuesFilter: "Defect.Scope,=,$Scope" },
   { _oid: "ManyToManyRelationDefinition:-4", Name: "Requests", "Asset.Name": "PrimaryWorkitem", ValidValuesFilter: null, NewValidValuesFilter: null }
 ];
 const OVERRIDES = [
@@ -31,7 +32,7 @@ function instance(asset: Record<string, unknown> | null = null) {
   const answer = (q: Query): unknown[] => {
     const names = [q.with?.$name].flat(), among = [q.with?.$types].flat();
     if (q.from === "RelationDefinition" && q.filter?.[0] === "Name=$name") return DEFINITIONS.filter((r) => names.includes(r.Name) && among.includes(r["Asset.Name"]));
-    if (q.from === "RelationDefinition") return [];
+    if (q.from === "RelationDefinition") return DEFINITIONS.filter((r) => "ReverseName" in r && names.includes(r.ReverseName) && among.includes(r["RelatedAssetType.Name"]));
     if (q.from === "Override") return OVERRIDES.filter((r) => names.includes(r.Name) && among.includes(r["Asset.Name"]));
     return asset ? [asset] : [];
   };
@@ -75,6 +76,17 @@ describe("validValues.query", () => {
     expect((await client.validValues.query({ type: "Story", scope: "Scope:5", attribute: "Owners" })).filter).toEqual(["Scopes=$valid0", "AssetState!=$valid1"]);
     // Several values in a term are one variable, which reads as any of them.
     expect(await client.validValues.query({ type: "Test", scope: "Scope:5", attribute: "Parent" })).toMatchObject({ filter: ["AssetState!=$valid0", "AssetType=$valid1"], with: { $valid0: "Closed", $valid1: ["Story", "Defect", "TestSet", "Epic"] } });
+  });
+
+  it("the other end of a relation has its own rule; 'not this asset' is kept where the asset could be a row and left out where it could not", async () => {
+    const { client } = instance();
+    // A defect among primary work items: the defect could be a row, so it is excluded.
+    expect(await client.validValues.query({ asset: "Defect:9", attribute: "AffectedPrimaryWorkitems" })).toEqual({ from: "PrimaryWorkitem", filter: ["Scope.Workitems=$valid0", "ID!=$valid1"], with: { $valid0: "Defect:9", $valid1: "Defect:9" } });
+    // A story among defects: a story is never a defect, and the server refuses the comparison.
+    expect(await client.validValues.query({ asset: "Story:7", attribute: "AffectedByDefects" })).toEqual({ from: "Defect", filter: ["Scope.Workitems=$valid0"], with: { $valid0: "Story:7" } });
+    // A defect among defects is still excluded.
+    expect(await client.validValues.query({ asset: "Defect:9", attribute: "AffectedByDefects" })).toEqual({ from: "Defect", filter: ["Scope.Workitems=$valid0", "ID!=$valid1"], with: { $valid0: "Defect:9", $valid1: "Defect:9" } });
+    expect(await client.validValues.query({ type: "Story", scope: "Scope:5", attribute: "AffectedByDefects" })).toEqual({ from: "Defect", filter: ["Scope=$valid0"], with: { $valid0: "Scope:5" } });
   });
 
   it("a relation with no rule may point to anything of its type", async () => {

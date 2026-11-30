@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased (to be 1.0.0-alpha.16)
+
+### Fixed
+
+- **`client.validValues.query` answers a query the server accepts for a
+  relation whose rule says "not this asset" about another kind of
+  asset.** For a story's `AffectedByDefects` the rule is "defects in the
+  story's project, and not this asset". The SDK put the story's OID in
+  an `ID!=` term on a read of defects, and the server refuses to compare
+  a defect's ID with a story's OID (`Wrong OID AssetType`), so the query
+  failed when read. Such a term can exclude nothing; it is now left out
+  when the asset could not be a row of the related type, and kept when
+  it could (a defect's `AffectedPrimaryWorkitems`, an epic's `Super`).
+  The server's own valid-values endpoint answers no assets at all for
+  this relation, so here the SDK's answer and the endpoint's differ on
+  purpose.
+  *Migration:* none; a consumer that caught this failure can stop.
+
 ## 1.0.0-alpha.15
 
 ### Added
