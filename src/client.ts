@@ -369,12 +369,16 @@ export class AgilityApiClient {
    * server requires to create one (meta), the ones the product shows there
    * (api/visibleFields, custom fields included once configured), and the
    * scope's scheme's important fields and whether they are enforced at
-   * close. `visible` alone answers for several types and scopes at once.
+   * close. `visible` alone answers for several types and scopes at once;
+   * `visibleColumns` answers the grid columns shown there instead
+   * (api/visibleColumns): each with its heading, the attribute paths it
+   * needs, and whether it sorts, filters, edits, is required or custom.
    */
   readonly fields = {
     describe: (type: From, scope: Oid) => fieldsService.describe(this.transport, this.schema, type, scope),
     visible: (types: readonly From[], scopes: readonly Oid[]) => fields.visibleFields(this.transport, types, scopes),
-    visibleByAsset: (oid: Oid) => fields.visibleFieldsByAsset(this.transport, oid)
+    visibleByAsset: (oid: Oid) => fields.visibleFieldsByAsset(this.transport, oid),
+    visibleColumns: (types: readonly From[], scopes: readonly Oid[] = []) => fields.visibleColumns(this.transport, types, scopes)
   };
 
   /**

@@ -2,6 +2,22 @@
 
 ## Unreleased (to be 1.0.0-alpha.16)
 
+### Added
+
+- **`client.fields.visibleColumns`: the columns a grid shows for an asset
+  type in a set of projects.** `client.fields.visibleColumns(["Story"],
+  ["Scope:1001"])` reads `api/visibleColumns` and answers a map from type
+  to its columns, each a `VisibleColumn`: `name`, the localized `heading`
+  and its `headingToken`, `shortHeading`, the `attributes` (paths) to
+  select to fill it, and `isSortable`, `isFilterable`, `isEditable`,
+  `isRequired`, `isCustom`, named as the endpoint names them. A global
+  type (Member) takes no scope; for any other the server refuses a
+  request without one, and the refusal is thrown, never answered empty.
+  The endpoint is new in the product: an instance on an older release
+  does not have it. Also at `@versionone/agility-sdk/wire` as
+  `fields.visibleColumns`. New example: `examples/14-visible-columns.ts`.
+  *Migration:* none.
+
 ### Fixed
 
 - **`client.validValues.query` answers a query the server accepts for a

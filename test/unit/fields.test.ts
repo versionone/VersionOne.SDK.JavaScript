@@ -5,7 +5,7 @@ import { AgilityApiClient } from "../../src/client";
 import type { RequestOptions, Transport } from "../../src/core/transport";
 import { Schema } from "../../src/services/schema";
 import { describe as describeFields, importantName } from "../../src/services/fields";
-import { visibleFields, visibleFieldsByAsset } from "../../src/wire/fields";
+import { visibleColumns, visibleFields, visibleFieldsByAsset } from "../../src/wire/fields";
 import { toMetamodel, type MetamodelDocument } from "../../src/wire/meta";
 
 const schema = () => Schema.fromMetamodel(toMetamodel(JSON.parse(readFileSync(join(__dirname, "..", "..", "metamodel.json"), "utf8")) as MetamodelDocument));
@@ -31,6 +31,56 @@ describe("fields wire", () => {
     const t = fake(() => ["Name", "Number"]);
     expect(await visibleFieldsByAsset(t, "Story:1:2")).toEqual(["Name", "Number"]);
     expect(t.calls[0]).toMatchObject({ path: "/api/visibleFieldsByAsset", query: { oidToken: "Story:1" } });
+  });
+});
+
+// As api/visibleColumns answered on a local instance (2026-12-13), trimmed to three columns.
+const columnsAnswer = [
+  { assetType: "Story", columns: [
+    { name: "Team", heading: "Team", headingToken: "ColumnHeading'Team", shortHeading: "ColumnShortHeading'Team", attributes: ["Team"], isSortable: true, isFilterable: true, isEditable: true, isRequired: false, isCustom: false },
+    { name: "Comment", heading: "Change Comment", headingToken: "ColumnHeading'Comment", shortHeading: "ColumnShortHeading'Comment", attributes: ["ChangeComment"], isSortable: true, isFilterable: false, isEditable: false, isRequired: false, isCustom: false }
+  ] }
+];
+const memberAnswer = [
+  { assetType: "Member", columns: [
+    { name: "Done3", heading: "Done Hrs.", headingToken: "ColumnHeading'Done3", shortHeading: "ColumnShortHeading'Done3", attributes: ["Actuals[Scope=$Scope;Timebox=$Timebox].Value.@Sum"], isSortable: true, isFilterable: true, isEditable: false, isRequired: false, isCustom: false }
+  ] }
+];
+
+describe("visibleColumns wire", () => {
+  it("repeats both keys on the query string and answers the columns by type, as the server spelled them", async () => {
+    const t = fake(() => columnsAnswer);
+    const map = await visibleColumns(t, ["Story"], ["Scope:0", "Scope:5:99"]);
+    expect(t.calls[0]).toMatchObject({ method: "GET", path: "/api/visibleColumns?scopeOid=Scope%3A0&scopeOid=Scope%3A5&assetTypeToken=Story" });
+    expect(map).toEqual({ Story: columnsAnswer[0]!.columns });
+  });
+
+  it("asks a global type with no scope, keeps a long attribute path whole, and asks nothing for no type", async () => {
+    const t = fake(() => memberAnswer);
+    const map = await visibleColumns(t, ["Member"], []);
+    expect(t.calls[0]!.path).toBe("/api/visibleColumns?assetTypeToken=Member");
+    expect(map.Member![0]!.attributes).toEqual(["Actuals[Scope=$Scope;Timebox=$Timebox].Value.@Sum"]);
+    expect(await visibleColumns(t, [], ["Scope:0"])).toEqual({});
+    expect(t.calls).toHaveLength(1);
+  });
+
+  it("keeps only the column's own fields, so a field the server adds later does not leak into the model", async () => {
+    const extra = [{ assetType: "Story", columns: [{ ...columnsAnswer[0]!.columns[0]!, hiddenInSchemes: ["Scheme:1000"] }] }];
+    const map = await visibleColumns(fake(() => extra), ["Story"], ["Scope:0"]);
+    expect(Object.keys(map.Story![0]!).sort()).toEqual(["attributes", "heading", "headingToken", "isCustom", "isEditable", "isFilterable", "isRequired", "isSortable", "name", "shortHeading"]);
+  });
+
+  it("a failure never reads as an empty answer: what is not the shape is BAD_RESPONSE", async () => {
+    for (const bad of [{ message: "nope" }, [{ assetType: "Story" }], [{ assetType: "Story", columns: [{ name: "Team" }] }], [{ assetType: "Story", columns: [{ ...columnsAnswer[0]!.columns[0]!, attributes: "Team" }] }]]) {
+      await expect(visibleColumns(fake(() => bad), ["Story"], ["Scope:0"])).rejects.toMatchObject({ code: "BAD_RESPONSE" });
+    }
+  });
+
+  it("is client.fields.visibleColumns, scopes optional for a global type", async () => {
+    const t = fake(() => memberAnswer);
+    const client = new AgilityApiClient({ baseUrl: "https://x" }, { transport: t, types: schema().cache });
+    expect(await client.fields.visibleColumns(["Member"])).toEqual({ Member: memberAnswer[0]!.columns });
+    expect(t.calls[0]!.path).toBe("/api/visibleColumns?assetTypeToken=Member");
   });
 });
 

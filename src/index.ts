@@ -29,6 +29,7 @@ export type { Bytes, EmbeddedImage } from "./wire/attachment";
 export type { Localizations, LocalizeOptions } from "./wire/loc2";
 export type { ConditionalOptions, MetamodelDocument, Tagged } from "./wire/meta";
 export type { QueryRejection } from "./wire/queryV1";
+export type { VisibleColumn } from "./wire/fields";
 export type { FieldsOf } from "./services/fields";
 export type { ListTarget, ListValue, ValueInput, ValuesInput } from "./services/lists";
 export type { RelationTarget, ValidValuesQuery, ValidValuesQueryInput } from "./services/validValuesQuery";
