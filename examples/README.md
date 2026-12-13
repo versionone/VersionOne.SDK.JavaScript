@@ -18,6 +18,7 @@ in order; each says at the top what it does.
 | `11-axios-transport.ts` | A `Transport` over an axios instance, and an axios adapter that lets `transportConformance` stand in for the network | no instance at all |
 | `12-list-values.ts` | `client.lists`: the Status and Priority values an asset may take, a name resolved to the value to write, and what is refused | no |
 | `13-relation-values.ts` | `client.validValues`: who may own an asset or which iteration it may go in, as a query to page and search | no |
+| `14-visible-columns.ts` | `client.fields.visibleColumns`: the columns a grid shows for a type in a project, their headings, and a read that fills them | no |
 
 ## Running one
 

@@ -61,6 +61,7 @@ npm test
 | Copy an asset, or run an operation for its result | `client.copy(oid)` / `client.operate(oid, op)` | |
 | Defaults for a new asset | `client.template(type, { ctx })` | Nothing is created. |
 | What a form needs | `client.fields.describe(type, scope)` | Required, visible and important attributes, and which of them are list-typed. |
+| What a grid shows | `client.fields.visibleColumns(types, scopes?)` | Each type's columns in those projects: heading, the attribute paths to select, and whether each sorts, filters, edits, is required or custom. No order is promised. |
 | The values a Status, Priority or other list may take | `client.lists.values({ asset, attributes })` or `{ type, scope, team?, attributes }` | As the project's scheme and the team's process allow. See "List values". |
 | The value a name means | `client.lists.value({ asset, attribute, name })` | `{ _oid, Name }` to write; `NO_SUCH_VALUE` with the valid values otherwise. |
 | The assets a relation may point to (Owners, Team, Timebox, Super) | `client.validValues.query({ asset, attribute })` or `{ type, scope, attribute }` | The start of a query: add a select, a `find` and a page. See "Relation values". |
@@ -192,6 +193,7 @@ Changes between alphas are in `CHANGELOG.md`, each with its migration line.
   - `embeddedImages.upload` / `normalize` - images in rich text; they cannot be deleted
   - `copy(oid)` - the Copy operation, answering the copy's OID (api/asset performs it but never says what it made); `operate(oid, op)` is the general form
   - `fields.describe(type, scope)` - what a form needs: required attributes (meta), the ones the product shows there (`api/visibleFields`, custom fields included), the scheme's important fields and whether they are enforced at close
+  - `fields.visibleColumns(types, scopes?)` - the grid columns the product shows for each type in those scopes (`api/visibleColumns`; a column visible in any one scope is listed), each `{ name, heading, headingToken, shortHeading, attributes, isSortable, isFilterable, isEditable, isRequired, isCustom }`; a global type (Member) takes no scope, any other needs one
   - `urls.asset(oidOrNumber)` / `attachment` / `embeddedImage` - where a browser opens each
   - `search(text, { types, … })` - text search across asset types, `{ rows, total, more }`; `deleted(type, params)` - deleted assets (see "Searching")
   - `history` / `template` - an asset's past versions, and a new asset's template for a context

@@ -241,4 +241,17 @@ describeInstance("rest-1 operate, template and fields (live)", () => {
     const both = await client.fields.visible(["Story", "Defect"], ["Scope:0"]);
     expect(Object.keys(both).sort()).toEqual(["Defect", "Story"]);
   }, 60_000);
+
+  it("fields.visibleColumns answers each type's own columns, a global type with no scope, and refuses rather than answering empty", async () => {
+    const columns = await client.fields.visibleColumns(["Story", "Defect"], ["Scope:0"]);
+    expect(Object.keys(columns).sort()).toEqual(["Defect", "Story"]);
+    expect(columns.Story!.find((c) => c.name === "Title")).toMatchObject({ attributes: ["Name"], isCustom: false });
+    const resolution = (type: string) => columns[type]!.filter((c) => c.attributes.includes("ResolutionReason"));
+    expect(resolution("Defect")).toHaveLength(1);
+    expect(resolution("Story")).toHaveLength(0); // the control: a Defect-only column is not among a Story's
+    const members = await client.fields.visibleColumns(["Member"]);
+    expect(members.Member!.length).toBeGreaterThan(0);
+    await expect(client.fields.visibleColumns(["Story"])).rejects.toMatchObject({ status: 400 });
+    await expect(client.fields.visibleColumns(["Story", "Member"], ["Scope:0"])).rejects.toMatchObject({ status: 400 });
+  }, 60_000);
 });
